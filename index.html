@@ -1,0 +1,1097 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Fitcast</title>
+<style>
+  /* ---- fog-and-sun palette, system fonts, no dependencies ---- */
+  :root {
+    --ink:    #232a2f;
+    --muted:  #68757d;
+    --bg:     #f4f6f7;
+    --card:   #ffffff;
+    --line:   #dde3e6;
+    --accent: #3d6e8f;   /* fog-sea blue */
+    --sunny-bg: #faf0da; --sunny-ink: #a2751f;
+    --foggy-bg: #e8ebed; --foggy-ink: #5c6a73;
+    --windy-bg: #e1eaf1; --windy-ink: #3d6e8f;
+    --still-bg: #eaeee7; --still-ink: #6f7a64;
+    --rainy-bg: #dfe7ef; --rainy-ink: #37647f;
+  }
+
+  * { box-sizing: border-box; }
+  body {
+    margin: 0;
+    background: var(--bg);
+    color: var(--ink);
+    font: 16px/1.5 system-ui, -apple-system, "Segoe UI", sans-serif;
+  }
+
+  .wrap { max-width: 34rem; margin: 0 auto; padding: 1.5rem 1rem 3rem; }
+
+  header {
+    display: flex; align-items: baseline; justify-content: space-between;
+    margin-bottom: 1rem;
+  }
+  .wordmark { font-weight: 700; font-size: 1.1rem; letter-spacing: -0.02em; }
+  .wordmark span { font-weight: 400; color: var(--muted); }
+  .reset-btn, .link-btn {
+    background: none; border: none; padding: 0;
+    color: var(--muted); font: inherit; font-size: 0.85rem;
+    text-decoration: underline; cursor: pointer;
+  }
+  .reset-btn:hover, .link-btn:hover { color: var(--ink); }
+
+  /* ---- tabs ---- */
+  .tabs { display: flex; gap: 1rem; margin-bottom: 1rem; }
+  .tab {
+    background: none; border: none; padding: 0 0 2px; font: inherit;
+    color: var(--muted); cursor: pointer; border-bottom: 2px solid transparent;
+  }
+  .tab.active { color: var(--ink); font-weight: 600; border-bottom-color: var(--ink); }
+
+  /* ---- place picker ---- */
+  .places { display: flex; flex-wrap: wrap; align-items: center; gap: 0.5rem; margin-bottom: 1rem; }
+  .place {
+    font: inherit; font-size: 0.9rem; padding: 0.35rem 0.9rem;
+    border: 1px solid var(--line); border-radius: 999px;
+    background: var(--card); color: var(--ink); cursor: pointer;
+  }
+  .place:hover { border-color: var(--muted); }
+  .place.active { background: var(--ink); border-color: var(--ink); color: #fff; }
+  .elsebox { display: flex; gap: 0.5rem; margin: -0.25rem 0 1rem; }
+  .elsebox input {
+    flex: 1; font: inherit; font-size: 0.9rem; padding: 0.35rem 0.7rem;
+    border: 1px solid var(--line); border-radius: 8px;
+  }
+  .elsebox .err { color: #a33; font-size: 0.85rem; align-self: center; }
+
+  /* ---- condition card ---- */
+  .card {
+    background: var(--card);
+    border: 1px solid var(--line);
+    border-radius: 12px;
+    overflow: hidden;
+  }
+  .cond { padding: 1.5rem 1.5rem 1.25rem; text-align: center; }
+  .cond.sky-sunny { background: linear-gradient(var(--sunny-bg), var(--card)); }
+  .cond.sky-foggy { background: linear-gradient(var(--foggy-bg), var(--card)); }
+  .cond .when { font-size: 0.85rem; color: var(--muted); margin-bottom: 0.5rem; }
+  .cond .temp {
+    font-size: 4.5rem; font-weight: 700; line-height: 1; letter-spacing: -0.03em;
+    font-variant-numeric: tabular-nums;
+  }
+  .cond .temp small { font-size: 1.5rem; font-weight: 500; color: var(--muted); vertical-align: super; }
+  .cond .feels { color: var(--muted); font-size: 0.85rem; margin-top: 0.25rem; }
+  .cond .shape { margin-top: 0.6rem; font-size: 0.95rem; }
+  .cond .detail { color: var(--muted); font-size: 0.82rem; margin-top: 0.15rem; }
+  .chips { display: flex; flex-wrap: wrap; justify-content: center; gap: 0.5rem; margin-top: 0.75rem; }
+  .chip { font-size: 0.8rem; font-weight: 600; padding: 0.2rem 0.7rem; border-radius: 999px; }
+  .chip.sunny { background: var(--sunny-bg); color: var(--sunny-ink); }
+  .chip.foggy { background: var(--foggy-bg); color: var(--foggy-ink); }
+  .chip.windy { background: var(--windy-bg); color: var(--windy-ink); }
+  .chip.still { background: var(--still-bg); color: var(--still-ink); }
+  .chip.rainy { background: var(--rainy-bg); color: var(--rainy-ink); }
+  .scenario { color: var(--muted); font-size: 0.88rem; font-style: italic; margin-top: 0.6rem; }
+
+  /* ---- exposure span chips ---- */
+  .spans { display: flex; justify-content: center; align-items: center; flex-wrap: wrap; gap: 0.4rem; margin-top: 0.85rem; }
+  .spans-label {
+    font-size: 0.7rem; font-weight: 700; letter-spacing: 0.08em; text-transform: uppercase;
+    color: var(--muted); margin-right: 0.2rem;
+  }
+  .span {
+    font: inherit; font-size: 0.8rem; padding: 0.2rem 0.7rem; border-radius: 999px;
+    border: 1px dashed var(--line); background: none; color: var(--muted); cursor: pointer;
+  }
+  .span.active {
+    border: 1px solid var(--accent); background: var(--windy-bg); color: var(--windy-ink);
+  }
+
+  /* ---- best-guess readout ---- */
+  .guess {
+    margin: 0 1.5rem; padding: 0.8rem 1rem;
+    background: var(--windy-bg); border-radius: 10px;
+  }
+  .guess .eyebrow {
+    font-size: 0.7rem; font-weight: 700; letter-spacing: 0.08em; text-transform: uppercase;
+    color: var(--windy-ink); margin-bottom: 0.15rem;
+  }
+  .guess .note { color: var(--muted); font-size: 0.82rem; margin-top: 0.15rem; }
+
+  /* ---- wardrobe checkboxes ---- */
+  .wardrobe { padding: 0.25rem 1.5rem 0.5rem; }
+  .group-label {
+    font-size: 0.72rem; font-weight: 700; letter-spacing: 0.08em; text-transform: uppercase;
+    color: var(--muted); margin: 1.1rem 0 0.5rem;
+  }
+  .items { display: flex; flex-wrap: wrap; gap: 0.5rem; }
+  .item input { position: absolute; opacity: 0; pointer-events: none; }
+  .item span {
+    display: inline-block; padding: 0.4rem 0.9rem;
+    border: 1px solid var(--line); border-radius: 999px;
+    font-size: 0.9rem; cursor: pointer; user-select: none;
+    background: var(--card); color: var(--ink);
+    transition: background 0.12s ease, border-color 0.12s ease;
+  }
+  .item span:hover { border-color: var(--muted); }
+  .item input:checked + span { background: var(--ink); border-color: var(--ink); color: #fff; }
+  .item input:focus-visible + span { outline: 2px solid var(--accent); outline-offset: 2px; }
+
+  /* ---- nav / save ---- */
+  .nav {
+    display: flex; justify-content: space-between; align-items: center; gap: 1rem;
+    padding: 1rem 1.5rem 1.25rem;
+  }
+  button.primary, button.ghost {
+    font: inherit; font-size: 0.95rem; border-radius: 8px; cursor: pointer;
+    padding: 0.55rem 1.3rem;
+  }
+  button.primary { background: var(--ink); color: #fff; border: 1px solid var(--ink); }
+  button.primary:hover { background: #000; }
+  button.primary:disabled { opacity: 0.4; cursor: default; }
+  button.ghost { background: none; color: var(--muted); border: 1px solid var(--line); }
+  button.ghost:hover { color: var(--ink); border-color: var(--muted); }
+  button.ghost:disabled { opacity: 0.4; cursor: default; }
+  button:focus-visible, input:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+  .status { color: var(--still-ink); font-size: 0.9rem; }
+  .datebox { padding: 0 1.5rem 1rem; font-size: 0.9rem; color: var(--muted); }
+  .datebox input { font: inherit; font-size: 0.9rem; padding: 0.2rem 0.4rem; border: 1px solid var(--line); border-radius: 6px; }
+
+  /* ---- progress (seed deck) ---- */
+  .progress { display: flex; align-items: center; gap: 0.75rem; margin-bottom: 0.75rem; }
+  .progress .count { font-size: 0.85rem; color: var(--muted); white-space: nowrap; }
+  .progress .bar { flex: 1; height: 4px; border-radius: 2px; background: var(--line); overflow: hidden; }
+  .progress .bar > div { height: 100%; background: var(--accent); transition: width 0.25s ease; }
+  .banner {
+    background: var(--sunny-bg); color: var(--sunny-ink);
+    border-radius: 10px; padding: 0.7rem 1rem; font-size: 0.85rem; margin-bottom: 0.75rem;
+  }
+
+  /* ---- thresholds & labels ---- */
+  h2 { font-size: 1rem; margin: 1.75rem 0 0.75rem; }
+  .readout {
+    background: var(--card); border: 1px solid var(--line); border-radius: 12px;
+    padding: 1.25rem 1.5rem;
+  }
+  .readout p { margin: 0.5rem 0; }
+  .readout .num { font-weight: 700; font-variant-numeric: tabular-nums; }
+  .readout .note { color: var(--muted); font-size: 0.85rem; }
+  details.labels { margin-top: 0.75rem; }
+  details.labels summary { cursor: pointer; color: var(--muted); font-size: 0.9rem; }
+  table.labels {
+    width: 100%; border-collapse: collapse; background: var(--card);
+    border: 1px solid var(--line); border-radius: 12px; overflow: hidden;
+    font-size: 0.85rem; margin-top: 0.5rem;
+  }
+  table.labels th, table.labels td {
+    text-align: left; padding: 0.5rem 0.9rem; border-top: 1px solid var(--line);
+    vertical-align: top;
+  }
+  table.labels tr:first-child th { border-top: none; }
+  table.labels th { white-space: nowrap; font-weight: 600; font-variant-numeric: tabular-nums; }
+  table.labels th .tags { font-weight: 400; color: var(--muted); font-size: 0.78rem; }
+
+  /* ---- export / import ---- */
+  .dataops { margin-top: 0.75rem; font-size: 0.85rem; color: var(--muted); }
+  .importbox { display: flex; gap: 0.5rem; margin-top: 0.5rem; }
+  .importbox textarea {
+    flex: 1; font: inherit; font-size: 0.8rem; padding: 0.4rem 0.6rem;
+    border: 1px solid var(--line); border-radius: 8px; resize: vertical;
+  }
+
+  footer { margin-top: 2rem; color: var(--muted); font-size: 0.78rem; }
+  footer a { color: inherit; }
+  .hint { text-align: center; color: var(--muted); font-size: 0.8rem; margin-top: 1rem; }
+  .error { color: #a33; }
+
+  @media (prefers-reduced-motion: reduce) {
+    * { transition: none !important; }
+  }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <div class="wordmark">fitcast <span>· what to wear</span></div>
+    <button class="reset-btn" id="resetBtn" type="button">reset</button>
+  </header>
+  <main id="app"></main>
+  <footer>
+    Weather by <a href="https://open-meteo.com/" target="_blank" rel="noopener">Open-Meteo</a>
+    (CC BY 4.0). Labels live in this browser's storage only — export now and then for backup.
+  </footer>
+</div>
+
+<script>
+"use strict";
+
+/* =====================================================================
+ * 1. CONFIG — wardrobe & preferences. DATA, not logic.
+ *
+ * The engine below (thresholds + recommendation) only reads this
+ * object, so a different person with a different closet swaps the
+ * config, not the code. Roles:
+ *   base      — foundation, on by default (t-shirt)
+ *   mid       — stackable insulation, ranked by `warmth` (hoodie < sherpa)
+ *   shell     — wind/rain blocker; a SWITCH driven by tags, never warmth
+ *   bottom    — pick exactly ONE rung, ranked by `warmth`
+ *   overlay   — worn over bottoms in rain (waterproof pants)
+ *   extremity — shoes/gloves; `default: true` = worn unless said otherwise
+ * =================================================================== */
+const CONFIG = {
+  wardrobe: [
+    { id: "tshirt",           label: "t-shirt",               role: "base" },
+    { id: "hoodie",           label: "hoodie",                role: "mid",    warmth: 1 },
+    { id: "sherpa",           label: "sherpa jacket",         role: "mid",    warmth: 2 },
+    { id: "shell",            label: "thin wind/rain jacket", role: "shell" },
+    { id: "shorts",           label: "shorts",                role: "bottom", warmth: 0 },
+    { id: "athletic-pants",   label: "thin athletic pants",   role: "bottom", warmth: 1 },
+    { id: "regular-pants",    label: "regular pants",         role: "bottom", warmth: 2 },
+    { id: "waterproof-pants", label: "waterproof pants",      role: "overlay" },
+    // Extremities (Vans, gloves) deliberately absent: Vans is constant (zero
+    // signal) and gloves are a cold+biking call the labels can't learn until
+    // a biking flag exists. The extremity role still works if items return.
+  ],
+  prefs: {
+    // Shorts-over-pants bias: a bottoms rung is only stepped up to when its
+    // threshold is STRICTLY crossed, so ties go to the lighter rung.
+    // (Encoded in trajectory()'s `<` comparison — flip to <= to remove.)
+    // Shell trigger: a tag (windy/foggy/rainy) counts as a trigger when the
+    // shell was worn on at least this fraction of labels carrying that tag.
+    shellTriggerRatio: 0.5,
+    shellTags: ["windy", "foggy", "rainy"],
+  },
+};
+
+// Display grouping for the checkbox UI (role -> section).
+const GROUPS = [
+  { name: "Tops & layers", roles: ["base", "mid", "shell"] },
+  { name: "Bottoms",       roles: ["bottom", "overlay"] },
+  { name: "Extremities",   roles: ["extremity"] },
+];
+const ITEM_BY_ID = Object.fromEntries(CONFIG.wardrobe.map(i => [i.id, i]));
+const DEFAULT_ITEMS = CONFIG.wardrobe.filter(i => i.role === "base" || i.default).map(i => i.id);
+
+/* =====================================================================
+ * 2. PLACES — three saved cities + geocoding fallback for anywhere else.
+ * =================================================================== */
+const PLACES = [
+  { name: "San Francisco", lat: 37.7749,           lon: -122.4194 },
+  { name: "Davis",         lat: 38.5423045646685,  lon: -121.74955669271425 },
+  { name: "San Mateo",     lat: 37.537694,         lon: -122.300879 },
+];
+
+async function geocode(query) {
+  const url = "https://geocoding-api.open-meteo.com/v1/search?count=1&language=en&name="
+    + encodeURIComponent(query);
+  const res = await fetch(url);
+  if (!res.ok) throw new Error("geocoding failed");
+  const hit = (await res.json()).results?.[0];
+  if (!hit) return null;
+  return {
+    name: hit.name + (hit.admin1 ? ", " + hit.admin1 : ""),
+    lat: hit.latitude, lon: hit.longitude,
+  };
+}
+
+/* =====================================================================
+ * 3. SEED DECK — optional one-time bootstrap. Synthetic conditions with
+ * a concrete scenario line each; gives non-empty thresholds on day one.
+ * Real daily labels are the primary signal and refine these.
+ *
+ * The Davis cards exist ONLY to anchor the extremes: real Davis cold
+ * data can't arrive before winter, and without any anchor below ~46°
+ * the engine extrapolates nonsense on a 38° morning. They're guesses,
+ * but guesses tied to remembered Davis days, and tagged seed so they
+ * can be down-weighted or dropped once real days cover the range.
+ * =================================================================== */
+const SEED_DECK = [
+  { loc: "San Francisco", tempF: 46, sky: "foggy", wind: "windy", scene: "cold wind off the water — Ocean Beach at dawn" },
+  { loc: "San Francisco", tempF: 50, sky: "foggy", wind: "still", scene: "thick gray marine layer, dead-calm morning" },
+  { loc: "San Francisco", tempF: 52, sky: "sunny", wind: "windy", scene: "clear winter day with a biting breeze" },
+  { loc: "San Francisco", tempF: 55, sky: "foggy", wind: "windy", scene: "classic Karl afternoon — fog pouring over Twin Peaks, gusty" },
+  { loc: "San Francisco", tempF: 57, sky: "sunny", wind: "still", scene: "crisp clear morning, still air, sun just up" },
+  { loc: "San Francisco", tempF: 59, sky: "foggy", wind: "still", scene: "flat gray lid over the city, mild and windless" },
+  { loc: "San Francisco", tempF: 62, sky: "sunny", wind: "windy", scene: "sunny with a stiff sea breeze kicking up whitecaps" },
+  { loc: "San Francisco", tempF: 64, sky: "sunny", wind: "still", scene: "bright, calm, lunch-outside kind of day" },
+  { loc: "San Francisco", tempF: 67, sky: "sunny", wind: "still", scene: "Dolores Park weather — warm sun, barely a breath of wind" },
+  { loc: "San Francisco", tempF: 72, sky: "sunny", wind: "still", scene: "one of the genuinely warm ones, still and sunny" },
+  { loc: "San Francisco", tempF: 80, sky: "sunny", wind: "still", scene: "rare SF heat wave — the Mission baking, no fog in sight" },
+  { loc: "Davis", tempF: 36, sky: "foggy", wind: "still", scene: "tule-fog January morning, biking to campus" },
+  { loc: "Davis", tempF: 42, sky: "foggy", wind: "windy", rain: true, scene: "cold winter rain blowing sideways on the bike" },
+  { loc: "Davis", tempF: 48, sky: "sunny", wind: "still", scene: "crisp clear winter afternoon on the quad" },
+  { loc: "Davis", tempF: 95, sky: "sunny", wind: "still", scene: "July afternoon, heat shimmering off the bike path" },
+  { loc: "Davis", tempF: 102, sky: "sunny", wind: "still", scene: "full furnace — the delta breeze never showed" },
+].map(c => ({ ...c, id: `${c.tempF}-${c.sky}-${c.wind}`,
+              tags: [c.sky, c.wind, ...(c.rain ? ["rainy"] : [])] }));
+
+/* =====================================================================
+ * 4. THRESHOLD DERIVATION — the tunable block. User-agnostic:
+ * (CONFIG, labels) -> thresholds. Labels are the ONE unified shape:
+ *
+ *   { source: "seed"|"real", date, place, conditions: {tempF, tags}, items }
+ *
+ * conditions.tempF is the label's representative feels-like temp:
+ *  - seed cards: the card's single temp
+ *  - real days: the MINIMUM feels-like across the spans of the day I was
+ *    ACTUALLY OUTSIDE (morning/afternoon/evening chips; all on by default)
+ *    — "dressed for the cold end of the time I was out". Anchoring at the
+ *    whole-day minimum would poison the data whenever I skipped the cold
+ *    morning: "no sherpa at 48°" when I never felt the 48° drags every
+ *    threshold down. Tags are computed over the same spans for the same
+ *    reason. Warm-end/base reasoning belongs to the trajectory engine
+ *    (next task).
+ *
+ * For each temp-driven rung we derive "comes on below X°F":
+ *   maxOn  = warmest label where the rung WAS worn
+ *   minOff = coldest label where it was NOT
+ *   maxOn < minOff -> clean split, threshold = midpoint
+ *   otherwise      -> overlap (wind/fog nudging the call) -> fuzzy range
+ *
+ * Mids and bottoms are treated as warmth ladders ("wore warmth >= w"),
+ * so the math never names a specific garment — it comes from CONFIG.
+ *
+ * Seed and real labels currently count EQUALLY; `source` is stored on
+ * every label so seed can be down-weighted here later (e.g. drop seed
+ * labels once enough real ones exist, or give them fractional weight).
+ * =================================================================== */
+function coldThreshold(labels, isOn) {
+  const on  = labels.filter(l => isOn(l.items)).map(l => l.conditions.tempF);
+  const off = labels.filter(l => !isOn(l.items)).map(l => l.conditions.tempF);
+  if (on.length === 0)  return { kind: "never" };
+  if (off.length === 0) return { kind: "always" };
+  const maxOn  = Math.max(...on);
+  const minOff = Math.min(...off);
+  if (maxOn < minOff) {
+    return { kind: "clean", below: Math.round((maxOn + minOff) / 2), lo: maxOn, hi: minOff };
+  }
+  return { kind: "fuzzy", lo: minOff, hi: maxOn };
+}
+
+function deriveThresholds(config, labels) {
+  const byWarmth = role => config.wardrobe
+    .filter(i => i.role === role).sort((a, b) => a.warmth - b.warmth);
+  const mids = byWarmth("mid");
+  const bottoms = byWarmth("bottom");
+  const shellIds = config.wardrobe.filter(i => i.role === "shell").map(i => i.id);
+
+  const midWarmth = items =>
+    Math.max(0, ...mids.filter(m => items.has(m.id)).map(m => m.warmth));
+  const bottomWarmth = items =>
+    Math.max(-1, ...bottoms.filter(b => items.has(b.id)).map(b => b.warmth));
+
+  return {
+    // each mid: "this rung (or warmer) comes on below X"
+    mids: mids.map(m => ({
+      item: m,
+      t: coldThreshold(labels, items => midWarmth(items) >= m.warmth),
+    })),
+    // each bottoms rung above the lightest: "step up to this below X"
+    bottoms: bottoms.slice(1).map(b => ({
+      item: b,
+      t: coldThreshold(labels, items => bottomWarmth(items) >= b.warmth),
+    })),
+    // shell: per-tag trigger ratios
+    shell: config.prefs.shellTags.map(tag => {
+      const tagged = labels.filter(l => l.conditions.tags.includes(tag));
+      const chosen = tagged.filter(l => shellIds.some(id => l.items.has(id)));
+      return {
+        tag, chosen: chosen.length, total: tagged.length,
+        triggers: tagged.length > 0
+          && chosen.length / tagged.length >= config.prefs.shellTriggerRatio,
+      };
+    }),
+    counts: {
+      seed: labels.filter(l => l.source === "seed").length,
+      real: labels.filter(l => l.source === "real").length,
+    },
+  };
+}
+
+/* =====================================================================
+ * 5. TRAJECTORY ENGINE (v1) — user-agnostic: (CONFIG, thresholds, day,
+ * spans) -> whole-day plan.
+ *
+ * Fixed for the day: base, ONE bottoms rung (from the cold end of the
+ * time I'm out — can't change pants midday), shell + overlay switches
+ * (day-level tags). Mids are recomputed PER HOUR against the feels-like
+ * series, so the plan is the stack at the first outdoor hour plus every
+ * hour where a mid comes off or goes back on ("lose the hoodie ~11am").
+ * The warm end sets the smallest stack automatically — hours above a
+ * mid's threshold just don't include it.
+ * =================================================================== */
+function effectiveBelow(t) {
+  if (t.kind === "clean")  return t.below;
+  if (t.kind === "fuzzy")  return Math.round((t.lo + t.hi) / 2); // middle of the overlap
+  if (t.kind === "always") return Infinity;
+  return null; // "never worn in any label" — can't recommend it yet
+}
+
+function midsOnAt(th, tempF) {
+  const on = new Set();
+  for (const { item, t } of th.mids) {
+    const below = effectiveBelow(t);
+    if (below !== null && tempF < below) on.add(item.id);
+  }
+  return on;
+}
+
+function trajectory(config, th, day, spanIds) {
+  const h = day.raw;
+  const hours = spanHours(spanIds);
+  const cond = condForSpans(day, spanIds);
+
+  // parts that hold all day
+  const fixed = new Set(config.wardrobe.filter(i => i.role === "base").map(i => i.id));
+  const bottoms = config.wardrobe
+    .filter(i => i.role === "bottom").sort((a, b) => a.warmth - b.warmth);
+  let rung = bottoms[0];
+  for (const { item, t } of th.bottoms) {
+    const below = effectiveBelow(t);
+    if (below !== null && cond.tempF < below) rung = item; // strict < = shorts bias
+  }
+  fixed.add(rung.id);
+  const rainy = cond.tags.includes("rainy");
+  const shellOn = rainy || th.shell.some(s => s.triggers && cond.tags.includes(s.tag));
+  if (shellOn) config.wardrobe.filter(i => i.role === "shell").forEach(i => fixed.add(i.id));
+  if (rainy)   config.wardrobe.filter(i => i.role === "overlay").forEach(i => fixed.add(i.id));
+
+  // hour-by-hour mids -> shed/add transitions
+  let prev = null, startMids = new Set();
+  const changes = [];
+  for (const i of hours) {
+    const mids = midsOnAt(th, h.apparent_temperature[i]);
+    if (prev === null) {
+      startMids = mids;
+    } else {
+      const off = [...prev].filter(m => !mids.has(m));
+      const on  = [...mids].filter(m => !prev.has(m));
+      if (off.length || on.length) changes.push({ hour: i, off, on });
+    }
+    prev = mids;
+  }
+
+  return { start: new Set([...fixed, ...startMids]), changes, rainy };
+}
+
+/* =====================================================================
+ * 6. WEATHER — Open-Meteo fetch + day summary. °F and mph requested
+ * directly; start_date=end_date lets a label be back-dated.
+ * =================================================================== */
+const W_FROM = 7, W_TO = 22;      // outdoor window: 7am–10pm
+const WINDY_MPH = 15;             // max wind >= this -> "windy"
+const RAINY_PCT = 50;             // max precip probability >= this -> "rainy"
+
+// Coarse exposure spans: which parts of the day I was actually outside.
+// All on by default; unticking (e.g. a skipped cold morning) re-anchors
+// the label at the coldest feels-like I actually experienced.
+const SPANS = [
+  { id: "morning",   from: 7,  to: 11 },
+  { id: "afternoon", from: 12, to: 17 },
+  { id: "evening",   from: 18, to: 22 },
+];
+const ALL_SPANS = SPANS.map(s => s.id);
+
+function spanHours(spanIds) {
+  const idx = [];
+  for (const sp of SPANS) {
+    if (!spanIds.has(sp.id)) continue;
+    for (let i = sp.from; i <= sp.to; i++) idx.push(i);
+  }
+  return idx;
+}
+
+async function fetchDaySummary(place, dateISO) {
+  const url = "https://api.open-meteo.com/v1/forecast"
+    + `?latitude=${place.lat}&longitude=${place.lon}`
+    + "&hourly=apparent_temperature,precipitation_probability,windspeed_10m,weather_code"
+    + "&temperature_unit=fahrenheit&windspeed_unit=mph&timezone=auto"
+    + `&start_date=${dateISO}&end_date=${dateISO}`;
+  const res = await fetch(url);
+  if (!res.ok) throw new Error("weather fetch failed: " + res.status);
+  return makeDay((await res.json()).hourly);
+}
+
+// Keeps the raw hourly series so conditions can be recomputed for
+// whichever exposure spans are selected.
+function makeDay(h) {
+  const spanDesc = (from, to) => {
+    const s = [];
+    for (let i = from; i <= to; i++) s.push(i);
+    const avg = s.reduce((a, i) => a + h.apparent_temperature[i], 0) / s.length;
+    const fog = s.some(i => [45, 48].includes(h.weather_code[i]));
+    const clear = s.filter(i => h.weather_code[i] <= 1).length > s.length / 2;
+    const windy = Math.max(...s.map(i => h.windspeed_10m[i])) >= WINDY_MPH;
+    const sky = fog ? "foggy" : clear ? "sunny" : "gray";
+    return `${sky} ~${Math.round(avg)}°${windy ? " windy" : ""}`;
+  };
+  return {
+    raw: h,
+    desc: `${spanDesc(W_FROM, 11)} morning → ${spanDesc(12, W_TO)} afternoon`,
+  };
+}
+
+// Conditions over the selected exposure spans only — the temp anchor AND
+// the tags both ignore parts of the day I wasn't out in.
+function condForSpans(day, spanIds) {
+  const h = day.raw;
+  const idx = spanHours(spanIds);
+
+  let minI = idx[0], maxI = idx[0];
+  for (const i of idx) {
+    if (h.apparent_temperature[i] < h.apparent_temperature[minI]) minI = i;
+    if (h.apparent_temperature[i] > h.apparent_temperature[maxI]) maxI = i;
+  }
+
+  const tags = [];
+  if (idx.filter(i => [45, 48].includes(h.weather_code[i])).length >= 2) tags.push("foggy");
+  if (idx.filter(i => h.weather_code[i] <= 1).length > idx.length / 2) tags.push("sunny");
+  tags.push(Math.max(...idx.map(i => h.windspeed_10m[i])) >= WINDY_MPH ? "windy" : "still");
+  if (Math.max(...idx.map(i => h.precipitation_probability?.[i] ?? 0)) >= RAINY_PCT) tags.push("rainy");
+
+  return {
+    tempF: Math.round(h.apparent_temperature[minI]),   // min over selected spans
+    tMax:  Math.round(h.apparent_temperature[maxI]),
+    minHour: minI, maxHour: maxI,
+    tags,
+  };
+}
+
+/* =====================================================================
+ * 7. STORAGE — shared-origin Pages site: every key namespaced.
+ * =================================================================== */
+const LS_LABELS = "fitcast:labels";
+const LS_PLACE  = "fitcast:place";
+
+function loadLabels() {
+  try {
+    const raw = JSON.parse(localStorage.getItem(LS_LABELS));
+    if (raw?.version === 2 && Array.isArray(raw.labels)) return raw.labels;
+    if (raw?.deckVersion === 1 && raw.answers) {          // migrate v1 seed answers
+      return Object.entries(raw.answers).flatMap(([id, items]) => {
+        const card = SEED_DECK.find(c => c.id === id);
+        return card ? [{
+          source: "seed", seedId: card.id, date: null, place: null,
+          conditions: { tempF: card.tempF, tags: card.tags }, items,
+        }] : [];
+      });
+    }
+  } catch (e) { /* corrupt or absent — start fresh */ }
+  return [];
+}
+
+function saveLabels() {
+  localStorage.setItem(LS_LABELS, JSON.stringify({ version: 2, labels }));
+}
+
+function loadPlace() {
+  try {
+    const p = JSON.parse(localStorage.getItem(LS_PLACE));
+    if (p && typeof p.lat === "number") return p;
+  } catch (e) { /* fall through */ }
+  return PLACES[0];
+}
+
+function savePlace(p) { localStorage.setItem(LS_PLACE, JSON.stringify(p)); }
+
+let labels = loadLabels();
+if (labels.length && !localStorage.getItem(LS_LABELS)?.includes('"version":2')) saveLabels();
+
+/* =====================================================================
+ * 8. UI
+ * =================================================================== */
+const app = document.getElementById("app");
+const esc = s => String(s).replace(/[&<>"]/g,
+  ch => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[ch]));
+
+function todayISO() {
+  const d = new Date(), p = n => String(n).padStart(2, "0");
+  return `${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())}`;
+}
+const fmtHour = h => (h % 12 || 12) + (h < 12 ? "am" : "pm");
+function fmtDate(iso) {
+  const [y, m, d] = iso.split("-").map(Number);
+  return new Date(y, m - 1, d).toLocaleDateString(undefined,
+    { weekday: "long", month: "short", day: "numeric" });
+}
+const sortItems = ids =>
+  [...ids].sort((a, b) => CONFIG.wardrobe.findIndex(i => i.id === a)
+                        - CONFIG.wardrobe.findIndex(i => i.id === b));
+const itemNames = ids => sortItems(ids).map(id => ITEM_BY_ID[id]?.label || id);
+
+const state = {
+  view: "today",
+  place: loadPlace(),
+  date: todayISO(),
+  showDate: false,
+  elseOpen: false, elseErr: "", elseBusy: false,
+  sel: null, selKey: null,        // today-view checkbox state
+  spans: null,                    // exposure spans for the day being labeled
+  seedIdx: 0, seedSel: null, seedSelKey: null,
+  day: null, dayState: "loading",
+  savedFlash: false,
+  importOpen: false, dataMsg: "",
+};
+
+// ---- weather fetch management (cache + stale-response guard) ----
+const dayCache = new Map();
+const condKey = () => `${state.date}@${state.place.lat.toFixed(4)},${state.place.lon.toFixed(4)}`;
+
+function ensureDay() {
+  const key = condKey();
+  if (dayCache.has(key)) { state.day = dayCache.get(key); state.dayState = "ready"; return; }
+  state.day = null; state.dayState = "loading";
+  fetchDaySummary(state.place, state.date)
+    .then(sum => { dayCache.set(key, sum);
+      if (condKey() === key) { state.day = sum; state.dayState = "ready"; render(); } })
+    .catch(() => { if (condKey() === key) { state.dayState = "error"; render(); } });
+}
+
+// ---- label helpers ----
+// A day can hold multiple real labels as long as their spans don't overlap
+// (e.g. hoodie in the morning, no hoodie in the afternoon — two labels
+// straddling the shed threshold). Saving replaces whatever it overlaps.
+const samePlace = (a, b) => a && b
+  && a.lat.toFixed(3) === b.lat.toFixed(3) && a.lon.toFixed(3) === b.lon.toFixed(3);
+const labelSpans = l => (l.spans && l.spans.length ? l.spans : ALL_SPANS); // pre-span labels = all-day
+const spansOverlap = (a, b) => a.some(s => b.includes(s));
+const sameSpans = (arr, set) => arr.length === set.size && arr.every(s => set.has(s));
+const dayLabels = (place, date) =>
+  labels.filter(l => l.source === "real" && l.date === date && samePlace(l.place, place));
+// the label the current span selection would update (exact span match)
+const exactSpanLabel = (place, date, spans) =>
+  dayLabels(place, date).find(l => sameSpans(labelSpans(l), spans));
+const findSeedLabel = id => labels.find(l => l.source === "seed" && l.seedId === id);
+const firstUnansweredSeed = () => SEED_DECK.findIndex(c => !findSeedLabel(c.id));
+
+function derivedLabels() {   // stored labels with items as Sets, for the engine
+  return labels.map(l => ({ ...l, items: new Set(l.items) }));
+}
+
+// ---- shared fragments ----
+function tabsHTML() {
+  return `<nav class="tabs">
+    <button class="tab ${state.view === "today" ? "active" : ""}" data-view="today" type="button">today</button>
+    <button class="tab ${state.view === "seed" ? "active" : ""}" data-view="seed" type="button">seed deck</button>
+  </nav>`;
+}
+
+function wardrobeHTML(sel) {
+  return `<div class="wardrobe">
+    ${GROUPS.map(g => {
+      const items = CONFIG.wardrobe.filter(i => g.roles.includes(i.role));
+      if (!items.length) return "";
+      return `
+      <div class="group-label">${esc(g.name)}</div>
+      <div class="items">
+        ${items.map(i => `
+          <label class="item">
+            <input type="checkbox" value="${i.id}" ${sel.has(i.id) ? "checked" : ""}>
+            <span>${esc(i.label)}</span>
+          </label>`).join("")}
+      </div>`;
+    }).join("")}
+  </div>`;
+}
+
+function wireWardrobe(container, sel) {
+  container.querySelectorAll(".wardrobe input").forEach(el =>
+    el.addEventListener("change", () => {
+      el.checked ? sel.add(el.value) : sel.delete(el.value);
+      state.savedFlash = false;
+    }));
+}
+
+function describeThreshold(t) {
+  if (t.kind === "never")  return `never worn yet <span class="note">— no threshold</span>`;
+  if (t.kind === "always") return `worn on every label so far <span class="note">— threshold above your labeled range</span>`;
+  if (t.kind === "clean")  return `below <span class="num">~${t.below}°F</span> <span class="note">(between your ${t.lo}° and ${t.hi}° labels)</span>`;
+  return `somewhere in <span class="num">${t.lo}–${t.hi}°F</span> <span class="note">— labels overlap; wind/fog probably nudging it</span>`;
+}
+
+function thresholdsHTML(th) {
+  const shell = th.shell.map(s => s.total === 0
+    ? `${s.tag}: <span class="note">no ${s.tag} labels yet</span>`
+    : `${s.tag}: ${s.triggers ? "yes" : "no"} <span class="note">(${s.chosen}/${s.total})</span>`
+  ).join(" · ");
+  return `
+    <h2>Thresholds so far</h2>
+    <div class="readout">
+      ${th.mids.map(({ item, t }) =>
+        `<p>${esc(item.label)} comes on: ${describeThreshold(t)}</p>`).join("")}
+      ${th.bottoms.map(({ item, t }) =>
+        `<p>step up to ${esc(item.label)}: ${describeThreshold(t)}</p>`).join("")}
+      <p>shell triggers — ${shell}</p>
+      <p class="note">from ${th.counts.seed + th.counts.real} labels
+        (${th.counts.seed} seed · ${th.counts.real} real, equally weighted for now)</p>
+    </div>`;
+}
+
+function labelListHTML() {
+  if (!labels.length) return "";
+  const real = labels.filter(l => l.source === "real")
+    .sort((a, b) => b.date.localeCompare(a.date));
+  const seed = labels.filter(l => l.source === "seed");
+  const row = (head, sub, l) => `
+    <tr><th>${head} <span class="tags">${sub}</span></th>
+    <td>${itemNames(l.items).map(esc).join(", ") || "<em>nothing</em>"}</td></tr>`;
+  return `<details class="labels">
+    <summary>all labels (${labels.length})</summary>
+    <table class="labels">
+      ${real.map(l => row(esc(fmtDate(l.date)),
+        `${esc(l.place.name)} · ${l.conditions.tempF}° ${l.conditions.tags.join(", ")}`
+        + (l.spans && l.spans.length < SPANS.length ? ` · out ${l.spans.join("+")}` : ""), l)).join("")}
+      ${seed.map(l => row(`${l.conditions.tempF}°F`,
+        `seed · ${l.conditions.tags.join(", ")}`, l)).join("")}
+    </table>
+  </details>`;
+}
+
+// ---- today view ----
+function renderToday() {
+  const key = condKey();
+  if (state.selKey !== key) {
+    const latest = dayLabels(state.place, state.date).at(-1);   // most recent save
+    state.sel = new Set(latest ? latest.items : DEFAULT_ITEMS);
+    state.spans = new Set(latest ? labelSpans(latest) : ALL_SPANS);
+    state.selKey = key;
+  }
+  const sel = state.sel;
+  const existing = exactSpanLabel(state.place, state.date, state.spans);
+  const replaced = dayLabels(state.place, state.date)
+    .filter(l => l !== existing && spansOverlap(labelSpans(l), [...state.spans]));
+  const th = deriveThresholds(CONFIG, derivedLabels());
+  const anyLabels = labels.length > 0;
+  const isCustom = !PLACES.some(p => samePlace(p, state.place));
+  const isToday = state.date === todayISO();
+
+  // condition block
+  let condInner, skyClass = "", guessHTML = "";
+  if (state.dayState === "loading") {
+    condInner = `<div class="feels">fetching ${esc(state.place.name)} weather…</div>`;
+  } else if (state.dayState === "error") {
+    condInner = `<div class="feels error">couldn't fetch the weather — offline?</div>
+      <div style="margin-top:0.75rem"><button class="ghost" id="retryBtn" type="button">retry</button></div>`;
+  } else {
+    const cond = condForSpans(state.day, state.spans);
+    skyClass = cond.tags.includes("foggy") ? "sky-foggy" : cond.tags.includes("sunny") ? "sky-sunny" : "";
+    let guess;
+    if (anyLabels) {
+      const tr = trajectory(CONFIG, th, state.day, state.spans);
+      const everWorn = new Set(tr.start);
+      const changeLines = tr.changes.map(c => {
+        const parts = [
+          ...c.off.map(id => `lose the ${ITEM_BY_ID[id]?.label || id}`),
+          ...c.on.map(id => {
+            const word = everWorn.has(id) ? `${ITEM_BY_ID[id]?.label || id} back on`
+                                          : `add the ${ITEM_BY_ID[id]?.label || id}`;
+            everWorn.add(id);
+            return word;
+          }),
+        ].join(", ");
+        return `<div>~${fmtHour(c.hour)} — ${esc(parts)}</div>`;
+      }).join("");
+      guess = `<div class="eyebrow">plan from your labels</div>
+        <div>start in: ${itemNames(tr.start).map(esc).join(" + ")}</div>
+        ${changeLines}
+        ${tr.changes.length === 0 ? `<div class="note">flat day — same stack throughout</div>` : ""}`;
+      if (tr.rainy) guess += `<div class="note">rain in the forecast — shell + waterproof overlay added</div>`;
+    } else {
+      guess = `<div class="eyebrow">plan</div>
+        <div class="note">no labels yet — save today's outfit below, or run the seed deck for a rough start</div>`;
+    }
+    condInner = `
+      <div class="temp">${cond.tempF}<small>°F</small></div>
+      <div class="feels">cold point while you're out (feels-like, ${fmtHour(cond.minHour)}) · peak ~${cond.tMax}° at ${fmtHour(cond.maxHour)}</div>
+      <div class="shape">${esc(state.day.desc)}</div>
+      <div class="chips">${cond.tags.map(t => `<span class="chip ${t}">${t}</span>`).join("")}</div>
+      <div class="spans"><span class="spans-label">out during</span>
+        ${SPANS.map(s => `<button class="span ${state.spans.has(s.id) ? "active" : ""}"
+          data-span="${s.id}" type="button">${s.id}</button>`).join("")}
+      </div>`;
+    guessHTML = `<div class="guess">${guess}</div>`;
+  }
+
+  app.innerHTML = `
+    ${tabsHTML()}
+    <div class="places">
+      ${PLACES.map(p => `<button class="place ${samePlace(p, state.place) ? "active" : ""}"
+        data-lat="${p.lat}" data-lon="${p.lon}" data-name="${esc(p.name)}" type="button">${esc(p.name)}</button>`).join("")}
+      ${isCustom ? `<button class="place active" type="button">${esc(state.place.name)}</button>` : ""}
+      <button class="link-btn" id="elseBtn" type="button">somewhere else…</button>
+    </div>
+    ${state.elseOpen ? `
+      <div class="elsebox">
+        <input id="elseInput" placeholder="city name" autocomplete="off">
+        <button class="ghost" id="elseGo" type="button">${state.elseBusy ? "…" : "find"}</button>
+        ${state.elseErr ? `<span class="err">${esc(state.elseErr)}</span>` : ""}
+      </div>` : ""}
+    <div class="card">
+      <div class="cond ${skyClass}">
+        <div class="when">${esc(fmtDate(state.date))}${isToday ? "" : " (back-dated)"} · ${esc(state.place.name)}</div>
+        ${condInner}
+      </div>
+      ${state.dayState === "ready" ? guessHTML : ""}
+      ${wardrobeHTML(sel)}
+      <div class="nav">
+        <span class="status">${
+          state.savedFlash ? "saved ✓"
+          : existing ? "labeled — editing updates it"
+          : replaced.length ? `saving replaces ${replaced.length} overlapping label${replaced.length > 1 ? "s" : ""}`
+          : ""
+        }${existing ? ` · <button class="link-btn" id="deleteBtn" type="button">delete</button>` : ""}</span>
+        <button class="primary" id="saveBtn" type="button" ${state.dayState !== "ready" ? "disabled" : ""}>
+          ${existing ? "update" : "save"} ${
+            state.spans.size === SPANS.length
+              ? (isToday ? "today's" : "this day's")
+              : SPANS.filter(s => state.spans.has(s.id)).map(s => s.id).join("+")
+          } outfit</button>
+      </div>
+      <div class="datebox">
+        ${state.showDate || !isToday
+          ? `labeling: <input type="date" id="dateInput" value="${state.date}" max="${todayISO()}">
+             ${!isToday ? `<button class="link-btn" id="todayBtn" type="button">back to today</button>` : ""}`
+          : `<button class="link-btn" id="dateBtn" type="button">label a different day…</button>`}
+      </div>
+    </div>
+    ${anyLabels ? thresholdsHTML(th) : ""}
+    ${labelListHTML()}
+    <div class="dataops">
+      <button class="link-btn" id="exportBtn" type="button">export labels</button> ·
+      <button class="link-btn" id="importBtn" type="button">import labels</button>
+      ${state.dataMsg ? `<span> · ${esc(state.dataMsg)}</span>` : ""}
+      ${state.importOpen ? `
+        <div class="importbox">
+          <textarea id="importText" rows="3" placeholder="paste exported labels JSON"></textarea>
+          <button class="ghost" id="importGo" type="button">load</button>
+        </div>` : ""}
+    </div>
+  `;
+
+  // wiring
+  app.querySelectorAll(".tab").forEach(el => el.addEventListener("click", () => switchView(el.dataset.view)));
+  app.querySelectorAll(".place[data-lat]").forEach(el => el.addEventListener("click", () => {
+    setPlace({ name: el.dataset.name, lat: +el.dataset.lat, lon: +el.dataset.lon });
+  }));
+  app.querySelector("#elseBtn").addEventListener("click", () => {
+    state.elseOpen = !state.elseOpen; state.elseErr = ""; render();
+    app.querySelector("#elseInput")?.focus();
+  });
+  app.querySelector("#elseGo")?.addEventListener("click", lookupElse);
+  app.querySelector("#elseInput")?.addEventListener("keydown", e => { if (e.key === "Enter") lookupElse(); });
+  app.querySelector("#retryBtn")?.addEventListener("click", () => { ensureDay(); render(); });
+  app.querySelector("#dateBtn")?.addEventListener("click", () => { state.showDate = true; render(); });
+  app.querySelector("#todayBtn")?.addEventListener("click", () => setDate(todayISO(), false));
+  app.querySelector("#dateInput")?.addEventListener("change", e => { if (e.target.value) setDate(e.target.value, true); });
+  app.querySelectorAll(".span").forEach(el => el.addEventListener("click", () => {
+    const id = el.dataset.span;
+    if (state.spans.has(id)) {
+      if (state.spans.size === 1) return;   // must be out sometime
+      state.spans.delete(id);
+    } else {
+      state.spans.add(id);
+    }
+    // landing on an already-labeled span loads that label for editing;
+    // otherwise the current selection carries over as a starting point
+    const match = exactSpanLabel(state.place, state.date, state.spans);
+    if (match) state.sel = new Set(match.items);
+    state.savedFlash = false;
+    render();
+  }));
+  app.querySelector("#exportBtn").addEventListener("click", async () => {
+    const json = JSON.stringify({ version: 2, labels });
+    try {
+      await navigator.clipboard.writeText(json);
+      state.dataMsg = `copied ${labels.length} labels to clipboard`;
+    } catch (e) {
+      window.prompt("Clipboard blocked — copy your labels JSON manually:", json);
+      state.dataMsg = "";
+    }
+    render();
+  });
+  app.querySelector("#importBtn").addEventListener("click", () => {
+    state.importOpen = !state.importOpen; state.dataMsg = ""; render();
+  });
+  app.querySelector("#importGo")?.addEventListener("click", () => {
+    let incoming = null;
+    try {
+      const raw = JSON.parse(app.querySelector("#importText").value);
+      incoming = Array.isArray(raw) ? raw
+        : (raw?.version === 2 && Array.isArray(raw.labels)) ? raw.labels : null;
+    } catch (e) { /* fall through to error message */ }
+    if (!incoming) { state.dataMsg = "couldn't parse that — paste the exported JSON exactly"; render(); return; }
+    if (!confirm(`Replace your current ${labels.length} labels with ${incoming.length} imported ones?`)) return;
+    labels = incoming;
+    saveLabels();
+    state.importOpen = false;
+    state.dataMsg = `imported ${incoming.length} labels`;
+    state.selKey = null;   // re-prefill from the imported data
+    render();
+  });
+  app.querySelector("#deleteBtn")?.addEventListener("click", () => {
+    const target = exactSpanLabel(state.place, state.date, state.spans);
+    if (!target || !confirm("Delete this label?")) return;
+    labels = labels.filter(l => l !== target);
+    saveLabels();
+    state.savedFlash = false;
+    render();
+  });
+  wireWardrobe(app, sel);
+
+  app.querySelector("#saveBtn").addEventListener("click", () => {
+    if (state.dayState !== "ready") return;
+    const cond = condForSpans(state.day, state.spans);
+    const label = {
+      source: "real", date: state.date,
+      place: { name: state.place.name, lat: state.place.lat, lon: state.place.lon },
+      spans: SPANS.map(s => s.id).filter(id => state.spans.has(id)),
+      conditions: {
+        tempF: cond.tempF, tMax: cond.tMax,
+        tags: cond.tags, desc: state.day.desc,
+      },
+      items: sortItems(sel),
+    };
+    // replace anything this label overlaps: same place + day, intersecting spans
+    labels = labels.filter(l => !(l.source === "real" && l.date === label.date
+      && samePlace(l.place, label.place) && spansOverlap(labelSpans(l), label.spans)));
+    labels.push(label);
+    saveLabels();
+    state.savedFlash = true;
+    render();
+  });
+}
+
+function setPlace(p) {
+  state.place = p; savePlace(p);
+  state.elseOpen = false; state.elseErr = ""; state.savedFlash = false;
+  ensureDay(); render();
+}
+
+function setDate(d, keepOpen) {
+  state.date = d; state.showDate = keepOpen; state.savedFlash = false;
+  ensureDay(); render();
+}
+
+async function lookupElse() {
+  const q = app.querySelector("#elseInput")?.value.trim();
+  if (!q || state.elseBusy) return;
+  state.elseBusy = true; state.elseErr = "";
+  try {
+    const p = await geocode(q);
+    state.elseBusy = false;
+    if (p) setPlace(p);
+    else { state.elseErr = "no match found"; render(); }
+  } catch (e) {
+    state.elseBusy = false; state.elseErr = "lookup failed — offline?"; render();
+  }
+}
+
+// ---- seed deck view ----
+function renderSeed() {
+  const done = firstUnansweredSeed() === -1;
+  if (state.seedIdx >= SEED_DECK.length || (done && state.seedIdx === -1)) state.seedIdx = -1;
+
+  if (state.seedIdx === -1) {
+    app.innerHTML = `
+      ${tabsHTML()}
+      <div class="banner">Seed deck complete — all ${SEED_DECK.length} cards labeled.
+        Daily labels on the today tab are the real signal from here on.</div>
+      <div class="nav" style="padding:0">
+        <button class="ghost" id="redoBtn" type="button">review the deck</button>
+        <button class="primary" id="toTodayBtn" type="button">back to today</button>
+      </div>`;
+    app.querySelectorAll(".tab").forEach(el => el.addEventListener("click", () => switchView(el.dataset.view)));
+    app.querySelector("#redoBtn").addEventListener("click", () => { state.seedIdx = 0; render(); });
+    app.querySelector("#toTodayBtn").addEventListener("click", () => switchView("today"));
+    return;
+  }
+
+  const card = SEED_DECK[state.seedIdx];
+  if (state.seedSelKey !== card.id) {
+    const existing = findSeedLabel(card.id);
+    state.seedSel = new Set(existing ? existing.items : DEFAULT_ITEMS);
+    state.seedSelKey = card.id;
+  }
+  const sel = state.seedSel;
+  const pct = (state.seedIdx / SEED_DECK.length) * 100;
+
+  app.innerHTML = `
+    ${tabsHTML()}
+    <div class="banner">Rough bootstrap, optional: imagined SF and Davis conditions to give
+      the thresholds a starting point — the Davis cards anchor the cold/hot extremes real
+      days won't reach for months. Real days you label on the today tab refine it.</div>
+    <div class="progress">
+      <div class="bar"><div style="width:${pct}%"></div></div>
+      <span class="count">${state.seedIdx + 1} / ${SEED_DECK.length}</span>
+    </div>
+    <div class="card">
+      <div class="cond sky-${card.sky}">
+        <div class="when">imagined · ${esc(card.loc)}</div>
+        <div class="temp">${card.tempF}<small>°F</small></div>
+        <div class="feels">feels like</div>
+        <div class="chips">${card.tags.map(t => `<span class="chip ${t}">${t}</span>`).join("")}</div>
+        <div class="scenario">${esc(card.scene)}</div>
+      </div>
+      ${wardrobeHTML(sel)}
+      <div class="nav">
+        <button class="ghost" id="backBtn" type="button" ${state.seedIdx === 0 ? "disabled" : ""}>&larr; back</button>
+        <button class="primary" id="nextBtn" type="button">${state.seedIdx === SEED_DECK.length - 1 ? "finish" : "next"} &rarr;</button>
+      </div>
+    </div>
+    <p class="hint">Check everything you'd wear outside all day in this.</p>`;
+
+  app.querySelectorAll(".tab").forEach(el => el.addEventListener("click", () => switchView(el.dataset.view)));
+  wireWardrobe(app, sel);
+
+  const saveCard = () => {
+    const label = {
+      source: "seed", seedId: card.id, date: null, place: null,
+      conditions: { tempF: card.tempF, tags: card.tags },
+      items: sortItems(sel),
+    };
+    const i = labels.findIndex(l => l.source === "seed" && l.seedId === card.id);
+    i >= 0 ? labels.splice(i, 1, label) : labels.push(label);
+    saveLabels();
+  };
+  app.querySelector("#nextBtn").addEventListener("click", () => {
+    saveCard();
+    if (state.seedIdx === SEED_DECK.length - 1) switchView("today");
+    else { state.seedIdx += 1; render(); }
+  });
+  app.querySelector("#backBtn").addEventListener("click", () => {
+    saveCard(); state.seedIdx -= 1; render();
+  });
+}
+
+function switchView(v) {
+  state.view = v;
+  if (v === "seed") {
+    const first = firstUnansweredSeed();
+    state.seedIdx = first === -1 ? -1 : first;
+  }
+  render();
+}
+
+function render() {
+  state.view === "seed" ? renderSeed() : renderToday();
+}
+
+document.getElementById("resetBtn").addEventListener("click", () => {
+  if (!confirm("Clear ALL labels and settings? This can't be undone.")) return;
+  localStorage.removeItem(LS_LABELS);
+  localStorage.removeItem(LS_PLACE);
+  labels = [];
+  Object.assign(state, {
+    view: "today", place: PLACES[0], date: todayISO(), showDate: false,
+    sel: null, selKey: null, seedSel: null, seedSelKey: null, savedFlash: false,
+  });
+  ensureDay(); render();
+});
+
+ensureDay();
+render();
+</script>
+</body>
+</html>
